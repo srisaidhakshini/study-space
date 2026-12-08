@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Pixel-art open book with a bookmark, on the game's theme colour. -->
+  <rect width="16" height="16" rx="3" fill="#2a1b2e"/>
+  <path fill="#ffb703" d="M1 4h6v1h2V4h6v9H9v1H7v-1H1z"/>
+  <path fill="#fff4dc" d="M2 3h5v1h1v8H7v-1H2zM9 3h5v8H9v1H8V4h1z"/>
+  <path fill="#5b4b8a" d="M3 5h4v1H3zM3 7h4v1H3zM3 9h3v1H3zM9 7h4v1H9zM9 9h3v1H9z"/>
+  <path fill="#ff6b6b" d="M10 2h2v4h-1V5h-1z"/>
+</svg>
