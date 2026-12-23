@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# One-time setup of Study Space on an Oracle Cloud Ubuntu VM (Arm or x86).
-# Run on the VM as the default `ubuntu` user:
+# One-time setup of Study Space on an Azure Ubuntu VM (create it with provision.sh).
+# Run on the VM as the admin user (`azureuser`):
 #
-#   REPO_URL=https://github.com/you/study-space.git bash setup.sh
+#   REPO_URL=https://github.com/you/study-space.git \
+#   DOMAIN=<label>.<region>.cloudapp.azure.com bash setup.sh
 #
-# Optional: DOMAIN=play.example.com (default: <ip>.sslip.io, which needs no
-# domain of your own), BRANCH=main. Safe to run again; it never overwrites
-# your TURN secret.
+# Optional: DATABASE_URL=<Azure Database for PostgreSQL URL> (turns accounts
+# on), BRANCH=main. Safe to run again; it never overwrites your secrets or an
+# existing DATABASE_URL.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -16,18 +17,18 @@ APP_DIR=/opt/study-space
 ENV_FILE=/etc/study-space.env
 RUN_USER="$(id -un)"
 
-[ "$(id -u)" -ne 0 ] || { echo "Run as a normal user with sudo (e.g. ubuntu), not root."; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "Run as a normal user with sudo (e.g. azureuser), not root."; exit 1; }
 
 echo "==> Finding this machine's addresses"
 PUBLIC_IP="${PUBLIC_IP:-$(curl -fsS https://api.ipify.org)}"
 PRIVATE_IP="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
-DOMAIN="${DOMAIN:-${PUBLIC_IP//./-}.sslip.io}"
+DOMAIN="${DOMAIN:?Set DOMAIN to the VM DNS name, e.g. mylabel.centralindia.cloudapp.azure.com}"
 echo "    public ${PUBLIC_IP}, private ${PRIVATE_IP}, site https://${DOMAIN}"
 
 echo "==> Installing packages"
 sudo apt-get update -y
 sudo -E apt-get install -y curl git ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https \
-  coturn iptables-persistent openssl
+  coturn openssl
 
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
@@ -41,16 +42,15 @@ if ! command -v caddy >/dev/null; then
   sudo -E apt-get install -y caddy
 fi
 
-echo "==> Opening the VM firewall (the cloud network rules are separate: see README)"
-open_port() { # proto port-or-range
-  sudo iptables -C INPUT -p "$1" --dport "$2" -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p "$1" --dport "$2" -j ACCEPT
-}
-open_port tcp 80
-open_port tcp 443
-open_port tcp 3478
-open_port udp 3478
-open_port udp 49152:49351
-sudo netfilter-persistent save
+# The 1 GB VM sizes run out of memory while building the client without swap.
+if [ "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)" -lt 3000000 ] && [ ! -f /swapfile ]; then
+  echo "==> Adding 2 GB of swap"
+  sudo fallocate -l 2G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
 
 echo "==> Fetching the code"
 if [ -d "$APP_DIR/.git" ]; then
@@ -62,7 +62,7 @@ else
   sudo chown "$RUN_USER":"$RUN_USER" "$APP_DIR"
   git clone --branch "$BRANCH" "$REPO_URL" "$APP_DIR"
 fi
-DEPLOY="$APP_DIR/deploy/oracle"
+DEPLOY="$APP_DIR/deploy/azure"
 
 echo "==> Settings (${ENV_FILE})"
 if [ ! -f "$ENV_FILE" ]; then
@@ -75,6 +75,13 @@ TURN_SECRET=${TURN_SECRET}
 ENV
   sudo chmod 640 "$ENV_FILE"
   sudo chown root:"$RUN_USER" "$ENV_FILE"
+fi
+# The server refuses to start in production without AUTH_SECRET.
+if ! sudo grep -q '^AUTH_SECRET=' "$ENV_FILE"; then
+  echo "AUTH_SECRET=$(openssl rand -hex 48)" | sudo tee -a "$ENV_FILE" >/dev/null
+fi
+if [ -n "${DATABASE_URL:-}" ] && ! sudo grep -q '^DATABASE_URL=' "$ENV_FILE"; then
+  echo "DATABASE_URL=${DATABASE_URL}" | sudo tee -a "$ENV_FILE" >/dev/null
 fi
 TURN_SECRET="$(sudo grep '^TURN_SECRET=' "$ENV_FILE" | cut -d= -f2-)"
 echo "$DOMAIN" | sudo tee /etc/study-space.domain >/dev/null
