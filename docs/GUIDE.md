@@ -48,7 +48,7 @@ Both run peer to peer over WebRTC; the game server only relays the signalling.
   is recorded or stored.
 - Behind strict networks a TURN relay is needed. Set `TURN_HOST` and
   `TURN_SECRET` on the server (the browser gets short-lived credentials from
-  `GET /api/ice`). Hosting guide, including the relay: `deploy/oracle/README.md`.
+  `GET /api/ice`). Hosting guide, including the relay: `deploy/azure/README.md`.
 
 ## Accounts, stats and coins
 

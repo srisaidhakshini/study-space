@@ -149,7 +149,7 @@ The server owns position, seat and timer state; the client sends where it thinks
 | [`shared/`](shared) | Protocol, timer and pathfinding used by client and server |
 | [`tools/`](tools) | Asset generator: characters, pets, tiles, maps, audio |
 | [`docs/`](docs) | Guides and README artwork |
-| [`deploy/`](deploy) | Oracle Cloud hosting scripts |
+| [`deploy/`](deploy) | Azure hosting scripts |
 
 <p align="center"><img src="docs/readme/divider.svg" alt="" width="100%"></p>
 
@@ -190,7 +190,7 @@ Then build and start:
 docker compose --env-file .env.production -f compose.production.yml up -d --build
 ```
 
-The app listens on `127.0.0.1:2567` (change the port with `STUDY_HTTP_PORT`), so put an HTTPS reverse proxy in front of it. For a free single-VM setup with Caddy and a voice relay, follow [deploy/oracle/README.md](deploy/oracle/README.md).
+The app listens on `127.0.0.1:2567` (change the port with `STUDY_HTTP_PORT`), so put an HTTPS reverse proxy in front of it. For an Azure setup with Caddy, a voice relay and Azure Database for PostgreSQL, follow [deploy/azure/README.md](deploy/azure/README.md).
 
 </details>
 
